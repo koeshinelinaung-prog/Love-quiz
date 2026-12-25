@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Custom Love Agreement ❤️</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    background: linear-gradient(135deg, #ffdde1 0%, #ee9ca7 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow-x: hidden; padding: 16px;
+  }
+  .card {
+    width: 100%; max-width: 420px; background: rgba(255, 255, 255, 0.95);
+    border-radius: 26px; padding: 26px 20px; text-align: center;
+    box-shadow: 0 18px 40px rgba(238, 100, 120, 0.25);
+    border: 2px solid #fff; position: relative;
+  }
+  .top-bar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  .edit-toggle {
+    background: #fff0f3; color: #d6336c; border: 1px solid #ffccd5;
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .emoji { font-size: 54px; margin-bottom: 6px; }
+  h2, h3 { color: #d6336c; margin: 8px 0 16px; line-height: 1.5; }
+  .btns { position: relative; height: 125px; width: 100%; margin-top: 10px; }
+  button {
+    padding: 12px 24px; border: none; border-radius: 999px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: transform 0.1s;
+  }
+  button:active { transform: scale(0.95); }
+  .yes { background: #ff4d6d; color: #fff; position: relative; z-index: 2; }
+  .no {
+    background: #fff; color: #555; border: 1.5px solid #ffd6e0;
+    position: absolute; left: 52%; top: 0; z-index: 3; transition: all 0.15s ease;
+  }
+  .summary-list { text-align: left; background: #fff0f3; padding: 14px 16px; border-radius: 16px; margin: 14px 0 16px; }
+  .summary-item { margin: 8px 0; font-size: 14px; color: #444; line-height: 1.5; }
+  .summary-item b { color: #d6336c; }
+  .save-btn { background: #ff4d6d; color: #fff; width: 100%; margin-top: 6px; }
+
+  /* Editor */
+  .editor { text-align: left; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; font-weight: 600; }
+  .field input {
+    width: 100%; padding: 9px 12px; border-radius: 12px;
+    border: 1px solid #ffd6e0; font-size: 14px; outline: none;
+  }
+  .step-box {
+    background: #fff8fa; border: 1px solid #ffe3ea; border-radius: 16px;
+    padding: 12px; margin-bottom: 12px;
+  }
+  .step-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; color: #d6336c; font-size: 13px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini-btn { padding: 6px 10px; font-size: 12px; border-radius: 10px; background: #ffe3ea; color: #c92a5d; }
+  .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .primary-btn { background: #ff4d6d; color: #fff; flex: 1; }
+  .secondary-btn { background: #f1f3f5; color: #333; flex: 1; }
+  .status-msg { font-size: 12px; color: #2b8a3e; margin-top: 8px; min-height: 18px; }
+</style>
+</head>
+<body>
+  <div class="card" id="captureCard">
+    <div class="top-bar" id="topBar">
+      <button class="edit-toggle" id="toggleModeBtn">✏️ စာသားပြင်မယ်</button>
+    </div>
+    <div id="app"></div>
+  </div>
+
+  <script>
+    const DEFAULT_DATA = {
+      title: "Our Love Agreement",
+      note: "ဒီကတ်လေးကို သက်သေအဖြစ် သိမ်းထားလိုက်နော် ❤️",
+      steps: [
+        { emoji: "🥺", q: "စိတ်ဆိုးနေသေးလား?", yes: "မဆိုးတော့ဘူး", no: "ဆိုးနေတုန်း" },
+        { emoji: "💖", q: "ချစ်သေးတယ်မလား?", yes: "ချစ်တယ်", no: "မချစ်ဘူး" },
+        { emoji: "🫂", q: "ဒီည Date ကြမလား?", yes: "သွားမယ်", no: "မသွားဘူး" }
+      ]
+    };
+
+    const STORAGE_KEY = "custom_love_card_v1";
+    let stateData = loadData();
+    let mode = "play"; // "play" | "edit"
+    let stepIndex = 0;
+    let answers = [];
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : structuredClone(DEFAULT_DATA);
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateData));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const toggleBtn = document.getElementById("toggleModeBtn");
+      toggleBtn.textContent = mode === "play" ? "✏️ စာသားပြင်မယ်" : "▶️ ဆော့ကြည့်မယ်";
+      if (mode === "edit") {
+        renderEditor();
+      } else {
+        renderPlay();
+      }
+    }
+
+    function renderPlay() {
+      const app = document.getElementById("app");
+      const steps = stateData.steps;
+
+      if (!steps.length) {
+        app.innerHTML = `<p>မေးခွန်း မရှိသေးပါ။ စာသားပြင်မယ် ကို နှိပ်ပြီး ထည့်ပါ။</p>`;
+        return;
+      }
+
+      if (stepIndex >= steps.length) {
+        app.innerHTML = `
+          <div class="emoji">🥰🎉</div>
+          <h2>${escapeHtml(stateData.title)}</h2>
+          <div class="summary-list">
+            ${steps.map((s, idx) => `
+              <div class="summary-item">${idx + 1}. ${escapeHtml(s.q)}<br>အဖြေ — <b>${escapeHtml(answers[idx])}</b></div>
+            `).join("")}
+          </div>
+          <p style="font-size:13px; color:#888; margin-bottom:14px;">${escapeHtml(stateData.note)}</p>
+          <button class="save-btn" id="saveBtn">📸 ပုံအဖြစ် သိမ်းမယ် (PNG)</button>
+          <button class="secondary-btn" id="replayBtn" style="width:100%; margin-top:8px;">🔄 ပြန်စမယ်</button>
+        `;
+        document.getElementById("replayBtn").onclick = () => {
+          stepIndex = 0;
+          answers = [];
+          renderPlay();
+        };
+        document.getElementById("saveBtn").onclick = () => {
+          const btn = document.getElementById("saveBtn");
+          const topBar = document.getElementById("topBar");
+          btn.style.display = "none";
+          topBar.style.visibility = "hidden";
+          html2canvas(document.getElementById("captureCard"), { backgroundColor: "#fff0f3", scale: 2 }).then(canvas => {
+            const link = document.createElement("a");
+            link.download = "love-agreement.png";
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+            btn.style.display = "block";
+            topBar.style.visibility = "visible";
+          });
+        };
+        return;
+      }
+
+      const s = steps[stepIndex];
+      app.innerHTML = `
+        <div class="emoji">${escapeHtml(s.emoji || "❤️")}</div>
+        <h3>${escapeHtml(s.q)}</h3>
+        <div class="btns" id="area">
+          <button class="yes" id="yesBtn">${escapeHtml(s.yes)}</button>
+          <button class="no" id="noBtn">${escapeHtml(s.no)}</button>
+        </div>`;
+
+      const area = document.getElementById("area");
+      const noBtn = document.getElementById("noBtn");
+      const moveNo = () => {
+        const maxX = Math.max(0, area.clientWidth - noBtn.offsetWidth);
+        const maxY = Math.max(0, area.clientHeight - noBtn.offsetHeight);
+        noBtn.style.left = Math.random() * maxX + "px";
+        noBtn.style.top = Math.random() * maxY + "px";
+      };
+      noBtn.addEventListener("mouseenter", moveNo);
+      noBtn.addEventListener("touchstart", (e) => { e.preventDefault(); moveNo(); }, { passive: false });
+      document.getElementById("yesBtn").onclick = () => {
+        answers.push(s.yes);
+        stepIndex++;
+        renderPlay();
+      };
+    }
+
+    function renderEditor() {
+      const app = document.getElementById("app");
+      app.innerHTML = `
+        <div class="editor">
+          <div class="field">
+            <label>နောက်ဆုံး Card ခေါင်းစဉ်</label>
+            <input id="titleInput" value="${escapeHtml(stateData.title)}" />
+          </div>
+          <div class="field">
+            <label>အောက်ခြေ မှတ်ချက်စာသား</label>
+            <input id="noteInput" value="${escapeHtml(stateData.note)}" />
+          </div>
+          <div id="stepsEditor">
+            ${stateData.steps.map((s, idx) => `
+              <div class="step-box" data-idx="${idx}">
+                <div class="step-head">
+                  <span>မေးခွန်း ${idx + 1}</span>
+                  ${stateData.steps.length > 1 ? `<button type="button" class="mini-btn del-step" data-idx="${idx}">ဖျက်မယ်</button>` : ""}
+                </div>
+                <div class="row-2" style="grid-template-columns: 72px 1fr;">
+                  <div class="field">
+                    <label>Emoji</label>
+                    <input class="s-emoji" value="${escapeHtml(s.emoji)}" />
+                  </div>
+                  <div class="field">
+                    <label>မေးခွန်း</label>
+                    <input class="s-q" value="${escapeHtml(s.q)}" />
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field">
+                    <label>Yes ခလုတ်</label>
+                    <input class="s-yes" value="${escapeHtml(s.yes)}" />
+                  </div>
+                  <div class="field">
+                    <label>ပြေးမယ့် No ခလုတ်</label>
+                    <input class="s-no" value="${escapeHtml(s.no)}" />
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+          <button type="button" class="secondary-btn" id="addStepBtn" style="width:100%;">+ မေးခွန်းထပ်ထည့်မယ်</button>
+          <div class="action-row">
+            <button type="button" class="primary-btn" id="saveEditBtn">သိမ်းပြီး ဆော့မယ်</button>
+            <button type="button" class="secondary-btn" id="copyHtmlBtn">Copy Exported HTML</button>
+          </div>
+          <div class="status-msg" id="statusMsg"></div>
+        </div>
+      `;
+
+      const syncFromInputs = () => {
+        stateData.title = document.getElementById("titleInput").value.trim() || DEFAULT_DATA.title;
+        stateData.note = document.getElementById("noteInput").value.trim() || DEFAULT_DATA.note;
+        stateData.steps = [...document.querySelectorAll(".step-box")].map(box => ({
+          emoji: box.querySelector(".s-emoji").value.trim() || "❤️",
+          q: box.querySelector(".s-q").value.trim() || "မေးခွန်း",
+          yes: box.querySelector(".s-yes").value.trim() || "Yes",
+          no: box.querySelector(".s-no").value.trim() || "No"
+        }));
+      };
+
+      document.getElementById("addStepBtn").onclick = () => {
+        syncFromInputs();
+        stateData.steps.push({ emoji: "💌", q: "မေးခွန်းအသစ်", yes: "Yes", no: "No" });
+        saveData();
+        renderEditor();
+      };
+
+      document.querySelectorAll(".del-step").forEach(btn => {
+        btn.onclick = () => {
+          syncFromInputs();
+          stateData.steps.splice(Number(btn.dataset.idx), 1);
+          saveData();
+          renderEditor();
+        };
+      });
+
+      document.getElementById("saveEditBtn").onclick = () => {
+        syncFromInputs();
+        saveData();
+        stepIndex = 0;
+        answers = [];
+        mode = "play";
+        render();
+      };
+
+      document.getElementById("copyHtmlBtn").onclick = async () => {
+        syncFromInputs();
+        saveData();
+        const jsonStr = JSON.stringify(stateData).replace(/</g, "\u003c");
+        const fullHtml = document.documentElement.outerHTML.replace(
+          /const DEFAULT_DATA = \{[\s\S]*?
+    \};/,
+          `const DEFAULT_DATA = ${jsonStr};`
+        );
+        const msg = document.getElementById("statusMsg");
+        try {
+          await navigator.clipboard.writeText("<!DOCTYPE html>
+" + fullHtml);
+          msg.textContent = "HTML ကူးပြီးပါပြီ! Netlify မှာ တင်မယ့် index.html ထဲ ထည့်လိုက်ပါ။";
+        } catch {
+          msg.textContent = "Auto-copy မရပါ။ Desktop/Browser Console သို့မဟုတ် Save ကို သုံးပါ။";
+        }
+      };
+    }
+
+    document.getElementById("toggleModeBtn").onclick = () => {
+      if (mode === "edit") {
+        mode = "play";
+        stepIndex = 0;
+        answers = [];
+      } else {
+        mode = "edit";
+      }
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
